@@ -2,6 +2,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <substrate.h>
+#import <stdlib.h>
+#import <string.h>
 
 static NSString * const KSDefaults = @"com.minis.keyboardskin";
 static NSInteger const KSOverlayTag = 0x4B534B53;
@@ -117,16 +119,10 @@ static void KSRestyleTree(UIView *root) {
 %end
 
 %ctor {
-    @autoreleasepool {
-        NSString *bundle = NSBundle.mainBundle.bundleIdentifier ?: @"";
-        // iOS 16 keyboard UI is expected in TextInputUI. Do not inject into
-        // UIKit or Preferences: those are not keyboard host bundle IDs.
-        BOOL target = [bundle isEqualToString:@"com.apple.TextInputUI"];
-        if (target && [UIView class]) {
-            %init(KeyboardSkinHooks);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [[NSNotificationCenter defaultCenter] postNotificationName:@"com.minis.keyboardskin.loaded" object:nil];
-            });
-        }
-    }
+    // RootHide/Ellekit may load this dylib into non-target processes despite a
+    // bundle filter. Keep the constructor Foundation-free: Objective-C bundle
+    // lookup during dyld initialization crashed Spotlight on iOS 16.5.
+    const char *process = getprogname();
+    if (process == NULL || strcmp(process, "TextInputUI") != 0) return;
+    %init(KeyboardSkinHooks);
 }
