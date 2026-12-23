@@ -1,0 +1,49 @@
+name: RootHide build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: brew install make ldid dpkg xz
+      - name: Install locked RootHide Theos
+        run: |
+          git clone https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          cd "$RUNNER_TEMP/theos"
+          git checkout cfba89a53a05b4a1b822121158acc3669c20602f
+          git submodule update --init --recursive
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/theos/bin" >> "$GITHUB_PATH"
+      - name: Install iOS SDK 16.5
+        run: |
+          git clone https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          cd "$RUNNER_TEMP/sdks"
+          git checkout 0222fd5413cf4b9af096f37b4621afa2688572f7
+          ln -s "$RUNNER_TEMP/sdks/iPhoneOS16.5.sdk" "$THEOS/sdks/iPhoneOS16.5.sdk"
+      - name: Build RootHide arm64e package
+        run: make clean package THEOS_PACKAGE_SCHEME=roothide ARCHS=arm64e FINALPACKAGE=1
+      - name: Static package verification
+        run: |
+          pkg=$(find packages -type f -name '*.deb' | head -1)
+          test -n "$pkg"
+          dpkg-deb --info "$pkg"
+          dpkg-deb --contents "$pkg"
+          mkdir -p verify && dpkg-deb -x "$pkg" verify
+          dylib=$(find verify -type f -name 'KeyboardSkin.dylib' | head -1)
+          test -n "$dylib"
+          file "$dylib"
+          xcrun --sdk iphoneos --find clang
+          shasum -a 256 "$pkg" | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyboardSkin-RootHide-arm64e
+          path: |
+            packages/*.deb
+            SHA256SUMS.txt
+            verify/**/*.plist
+            verify/Library/MobileSubstrate/DynamicLibraries/*.dylib
