@@ -5,12 +5,14 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: brew install make ldid dpkg xz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld make perl git dpkg-dev xz-utils ldid
       - name: Install RootHide Theos
         run: |
           git clone --depth 1 https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
@@ -36,7 +38,6 @@ jobs:
           dylib=$(find verify -type f -name 'KeyboardSkin.dylib' | head -1)
           test -n "$dylib"
           file "$dylib"
-          xcrun --sdk iphoneos --find clang
           shasum -a 256 "$pkg" | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
