@@ -9,8 +9,12 @@ static NSString * const KSDefaults = @"com.minis.keyboardskin";
 static NSInteger const KSOverlayTag = 0x4B534B53;
 
 static NSUserDefaults *KSPreferences(void) {
-    NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:KSDefaults];
-    [prefs registerDefaults:@{@"enabled": @YES}];
+    static NSUserDefaults *prefs;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        prefs = [[NSUserDefaults alloc] initWithSuiteName:KSDefaults];
+        [prefs registerDefaults:@{@"enabled": @YES}];
+    });
     return prefs;
 }
 
@@ -30,12 +34,15 @@ static UIColor *KSColor(NSString *key, UIColor *fallback) {
 }
 
 static BOOL KSLooksLikeKeyboardKey(UIView *view) {
-    // Keep matching conservative: UIKBKeyView is the only class supported by
-    // the local header research; broad "UIKB" matching can style non-key views.
-    NSString *name = NSStringFromClass(view.class);
-    return [name isEqualToString:@"UIKBKeyView"] ||
-           [name hasPrefix:@"UIKBKeyView_"] ||
-           [name hasSuffix:@"KeyboardKeyView"];
+    const char *name = class_getName(object_getClass(view));
+    if (!name) return NO;
+    return strncmp(name, "UIKBKeyView", 11) == 0 || strstr(name, "KeyboardKeyView") != NULL;
+}
+
+static BOOL KSLooksLikeKeyboardContainer(UIView *view) {
+    const char *name = class_getName(object_getClass(view));
+    if (!name) return NO;
+    return strncmp(name, "UIKBKeyplaneView", 16) == 0 || strstr(name, "KeyboardView") != NULL;
 }
 
 static void KSRemoveOverlay(UIView *view) {
@@ -44,25 +51,52 @@ static void KSRemoveOverlay(UIView *view) {
     }
 }
 
+static UIImage *KSThemeImageForKey(UIView *view) {
+    NSString *root = @"/var/jb/Library/Application Support/KeyboardSkin/WechatTheme";
+    NSString *name = view.accessibilityLabel.lowercaseString ?: @"";
+    BOOL dark = view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    NSString *file = dark ? @"key-dark.png" : @"key-light.png";
+    if ([name containsString:@"delete"] || [name containsString:@"backspace"] || [name containsString:@"删除"]) {
+        file = dark ? @"delete-dark.png" : @"delete-light.png";
+    } else if ([name containsString:@"shift"] || [name containsString:@"uppercase"] || [name containsString:@"大写"]) {
+        file = dark ? @"shift-dark.png" : @"shift-light.png";
+    } else if ([name containsString:@"return"] || [name containsString:@"send"] || [name containsString:@"换行"]) {
+        file = dark ? @"return-dark.png" : @"return-green.png";
+    } else if ([name containsString:@"space"] || [name containsString:@"空格"] || view.bounds.size.width > view.bounds.size.height * 3.0) {
+        file = dark ? @"space-dark.png" : @"space-light.png";
+    } else if ([name containsString:@"done"] || [name containsString:@"确定"] || [name containsString:@"搜索"]) {
+        file = dark ? @"enter-dark.png" : @"enter-light.png";
+    }
+    UIImage *image = [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:file]];
+    if (!image && dark) image = [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:@"key-dark.png"]];
+    if (!image) image = [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:@"key-light.png"]];
+    return image;
+}
+
 static void KSStyleKey(UIView *view, BOOL animated) {
     if (!KSIsEnabled() || !KSLooksLikeKeyboardKey(view)) return;
     if (view.bounds.size.width < 8 || view.bounds.size.height < 8) return;
 
     KSRemoveOverlay(view);
-    UIColor *fill = KSColor(@"keyColor", [UIColor colorWithWhite:0.16 alpha:0.94]);
-    UIColor *border = KSColor(@"borderColor", [UIColor colorWithWhite:1.0 alpha:0.10]);
     UIView *overlay = [[UIView alloc] initWithFrame:view.bounds];
     overlay.tag = KSOverlayTag;
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     overlay.userInteractionEnabled = NO;
-    overlay.backgroundColor = fill;
+    overlay.backgroundColor = UIColor.clearColor;
+    overlay.clipsToBounds = YES;
     overlay.layer.cornerRadius = MIN(12.0, view.bounds.size.height * 0.22);
-    overlay.layer.borderWidth = 0.5;
-    overlay.layer.borderColor = border.CGColor;
-    overlay.layer.shadowColor = UIColor.blackColor.CGColor;
-    overlay.layer.shadowOpacity = 0.20;
-    overlay.layer.shadowRadius = 2.0;
-    overlay.layer.shadowOffset = CGSizeMake(0, 1);
+    UIImage *themeImage = KSThemeImageForKey(view);
+    if (themeImage) {
+        UIImageView *image = [[UIImageView alloc] initWithFrame:overlay.bounds];
+        image.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        image.contentMode = UIViewContentModeScaleToFill;
+        image.image = themeImage;
+        [overlay addSubview:image];
+    } else {
+        overlay.backgroundColor = KSColor(@"keyColor", [UIColor colorWithWhite:0.16 alpha:0.94]);
+        overlay.layer.borderWidth = 0.5;
+        overlay.layer.borderColor = KSColor(@"borderColor", [UIColor colorWithWhite:1 alpha:0.1]).CGColor;
+    }
     if (animated) {
         overlay.alpha = 0.0;
         [view insertSubview:overlay atIndex:0];
@@ -86,14 +120,11 @@ static void KSRestyleTree(UIView *root) {
 }
 - (void)layoutSubviews {
     %orig;
-    if (KSIsEnabled()) {
-        NSString *name = NSStringFromClass(self.class);
-        if (KSLooksLikeKeyboardKey(self)) {
-            KSStyleKey(self, NO);
-        } else if ([name hasPrefix:@"UIKBKeyplaneView"] ||
-                   [name hasSuffix:@"KeyboardView"]) {
-            KSRestyleTree(self);
-        }
+    if (!KSIsEnabled()) return;
+    if (KSLooksLikeKeyboardKey(self)) {
+        KSStyleKey(self, NO);
+    } else if (KSLooksLikeKeyboardContainer(self) && self.subviews.count > 0) {
+        KSRestyleTree(self);
     }
 }
 %end
@@ -119,10 +150,8 @@ static void KSRestyleTree(UIView *root) {
 %end
 
 %ctor {
-    // RootHide/Ellekit may load this dylib into non-target processes despite a
-    // bundle filter. Keep the constructor Foundation-free: Objective-C bundle
-    // lookup during dyld initialization crashed Spotlight on iOS 16.5.
-    const char *process = getprogname();
-    if (process == NULL || strcmp(process, "TextInputUI") != 0) return;
+    // The stock iOS keyboard is rendered inside the foreground app process,
+    // not reliably inside TextInputUI. Load the tiny UIView hook in clients;
+    // actual work is limited to UIKBKeyView / keyboard-container classes.
     %init(KeyboardSkinHooks);
 }
