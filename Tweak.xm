@@ -4,35 +4,54 @@
 #import <substrate.h>
 #import <stdlib.h>
 #import <string.h>
+#import <dlfcn.h>
 
-static NSString * const KSDefaults = @"com.minis.keyboardskin";
-static NSInteger const KSOverlayTag = 0x4B534B53;
-
-static NSUserDefaults *KSPreferences(void) {
-    static NSUserDefaults *prefs;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        // Use process-local defaults: cross-process app-group preferences can
-        // be unavailable in unrelated clients and must never crash SpringBoard.
-        prefs = [NSUserDefaults standardUserDefaults];
-        [prefs registerDefaults:@{@"enabled": @YES}];
-    });
-    return prefs;
+static NSString *KSThemeName(void) {
+    CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("theme"), CFSTR("com.minis.keyboardskin"));
+    if (!value || CFGetTypeID(value) != CFStringGetTypeID()) {
+        if (value) CFRelease(value);
+        return @"mint";
+    }
+    NSString *name = [(__bridge NSString *)value copy];
+    CFRelease(value);
+    if ([name isEqualToString:@"mint"] || [name isEqualToString:@"neon"] ||
+        [name isEqualToString:@"sakura"] || [name isEqualToString:@"amethyst"]) return name;
+    return @"mint";
 }
 
 static BOOL KSIsEnabled(void) {
-    return [KSPreferences() boolForKey:@"enabled"];
+    CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("enabled"), CFSTR("com.minis.keyboardskin"));
+    if (!value) return YES;
+    BOOL enabled = CFGetTypeID(value) == CFBooleanGetTypeID() ? CFBooleanGetValue((CFBooleanRef)value) : YES;
+    CFRelease(value);
+    return enabled;
+}
+
+static NSString *KSResourceDirectory(void) {
+    Dl_info info;
+    if (dladdr((const void *)&KSResourceDirectory, &info) == 0 || !info.dli_fname) return nil;
+    NSString *path = [NSString stringWithUTF8String:info.dli_fname];
+    NSRange marker = [path rangeOfString:@"/.jbroot-"];
+    if (marker.location == NSNotFound) return nil;
+    NSRange slash = [path rangeOfString:@"/" options:0 range:NSMakeRange(marker.location + 1, path.length - marker.location - 1)];
+    if (slash.location == NSNotFound) return nil;
+    NSString *root = [path substringToIndex:slash.location];
+    return [root stringByAppendingPathComponent:@"Library/Application Support/KeyboardSkin/Themes"];
 }
 
 static UIColor *KSColor(NSString *key, UIColor *fallback) {
-    NSString *value = [KSPreferences() stringForKey:key];
-    if (![value isKindOfClass:NSString.class] || value.length == 0) return fallback;
+    CFPropertyListRef value = CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR("com.minis.keyboardskin"));
+    if (!value || CFGetTypeID(value) != CFStringGetTypeID()) {
+        if (value) CFRelease(value);
+        return fallback;
+    }
+    NSString *string = (__bridge NSString *)value;
     unsigned int rgb = 0;
-    NSScanner *scanner = [NSScanner scannerWithString:value];
-    if (![scanner scanHexInt:&rgb]) return fallback;
-    return [UIColor colorWithRed:((rgb >> 16) & 0xff) / 255.0
-                           green:((rgb >> 8) & 0xff) / 255.0
-                            blue:(rgb & 0xff) / 255.0 alpha:1.0];
+    NSScanner *scanner = [NSScanner scannerWithString:string];
+    BOOL valid = [scanner scanHexInt:&rgb];
+    CFRelease(value);
+    if (!valid) return fallback;
+    return [UIColor colorWithRed:((rgb >> 16) & 0xff) / 255.0 green:((rgb >> 8) & 0xff) / 255.0 blue:(rgb & 0xff) / 255.0 alpha:1.0];
 }
 
 static BOOL KSLooksLikeKeyboardKey(UIView *view) {
@@ -54,25 +73,15 @@ static void KSRemoveOverlay(UIView *view) {
 }
 
 static UIImage *KSThemeImageForKey(UIView *view) {
-    NSString *root = @"/var/jb/Library/Application Support/KeyboardSkin/WechatTheme";
+    NSString *root = KSResourceDirectory();
+    if (!root) return nil;
+    NSString *theme = KSThemeName();
+    NSString *file = [theme stringByAppendingString:@"-key.png"];
     NSString *name = view.accessibilityLabel.lowercaseString ?: @"";
-    BOOL dark = view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    NSString *file = dark ? @"key-dark.png" : @"key-light.png";
-    if ([name containsString:@"delete"] || [name containsString:@"backspace"] || [name containsString:@"删除"]) {
-        file = dark ? @"delete-dark.png" : @"delete-light.png";
-    } else if ([name containsString:@"shift"] || [name containsString:@"uppercase"] || [name containsString:@"大写"]) {
-        file = dark ? @"shift-dark.png" : @"shift-light.png";
-    } else if ([name containsString:@"return"] || [name containsString:@"send"] || [name containsString:@"换行"]) {
-        file = dark ? @"return-dark.png" : @"return-green.png";
-    } else if ([name containsString:@"space"] || [name containsString:@"空格"] || view.bounds.size.width > view.bounds.size.height * 3.0) {
-        file = dark ? @"space-dark.png" : @"space-light.png";
-    } else if ([name containsString:@"done"] || [name containsString:@"确定"] || [name containsString:@"搜索"]) {
-        file = dark ? @"enter-dark.png" : @"enter-light.png";
+    if ([name containsString:@"return"] || [name containsString:@"send"] || [name containsString:@"换行"] || [name containsString:@"确定"]) {
+        file = [theme stringByAppendingString:@"-action.png"];
     }
-    UIImage *image = [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:file]];
-    if (!image && dark) image = [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:@"key-dark.png"]];
-    if (!image) image = [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:@"key-light.png"]];
-    return image;
+    return [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:file]];
 }
 
 static void KSStyleKey(UIView *view, BOOL animated) {
