@@ -6,6 +6,8 @@
 #import <string.h>
 #import <dlfcn.h>
 
+static NSInteger const KSOverlayTag = 0x4B534B53;
+
 static NSString *KSThemeName(void) {
     CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("theme"), CFSTR("com.minis.keyboardskin"));
     if (!value || CFGetTypeID(value) != CFStringGetTypeID()) {
