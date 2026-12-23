@@ -11,11 +11,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install build dependencies
         run: brew install make ldid dpkg xz
-      - name: Install locked RootHide Theos
+      - name: Install RootHide Theos
         run: |
-          git clone https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          git clone --depth 1 https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
           cd "$RUNNER_TEMP/theos"
-          git checkout cfba89a53a05b4a1b822121158acc3669c20602f
           git submodule update --init --recursive
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/theos/bin" >> "$GITHUB_PATH"
