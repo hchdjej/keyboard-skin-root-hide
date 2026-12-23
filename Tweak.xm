@@ -12,7 +12,9 @@ static NSUserDefaults *KSPreferences(void) {
     static NSUserDefaults *prefs;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        prefs = [[NSUserDefaults alloc] initWithSuiteName:KSDefaults];
+        // Use process-local defaults: cross-process app-group preferences can
+        // be unavailable in unrelated clients and must never crash SpringBoard.
+        prefs = [NSUserDefaults standardUserDefaults];
         [prefs registerDefaults:@{@"enabled": @YES}];
     });
     return prefs;
