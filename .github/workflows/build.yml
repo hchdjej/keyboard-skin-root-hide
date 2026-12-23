@@ -12,7 +12,10 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld make perl git dpkg-dev xz-utils ldid
+          sudo apt-get install -y clang lld make perl git dpkg-dev xz-utils build-essential libplist-dev libssl-dev pkg-config
+          git clone --depth 1 https://github.com/ProcursusTeam/ldid.git "$RUNNER_TEMP/ldid-src"
+          make -C "$RUNNER_TEMP/ldid-src" -j2
+          sudo install -m755 "$RUNNER_TEMP/ldid-src/ldid" /usr/local/bin/ldid
       - name: Install RootHide Theos
         run: |
           git clone --depth 1 https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
