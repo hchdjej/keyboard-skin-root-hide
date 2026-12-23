@@ -21,6 +21,8 @@ jobs:
           git clone --depth 1 https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
           cd "$RUNNER_TEMP/theos"
           git submodule update --init --recursive
+          curl -fL --retry 3 "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz" | tar -xJ -C "$RUNNER_TEMP/theos/toolchain"
+          test -x "$RUNNER_TEMP/theos/toolchain/linux/iphone/bin/clang"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/theos/bin" >> "$GITHUB_PATH"
       - name: Install iOS SDK 16.5
