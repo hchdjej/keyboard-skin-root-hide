@@ -42,6 +42,8 @@ jobs:
           mkdir -p verify && dpkg-deb -x "$pkg" verify
           dylib=$(find verify -type f -name 'KeyboardSkin.dylib' | head -1)
           test -n "$dylib"
+          test -f verify/Library/PreferenceLoader/Preferences/KeyboardSkinPrefs.plist
+          test -d verify/Library/PreferenceBundles/KeyboardSkinPrefs.bundle
           file "$dylib"
           shasum -a 256 "$pkg" | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v4

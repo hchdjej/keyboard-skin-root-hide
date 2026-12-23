@@ -11,8 +11,11 @@ KeyboardSkin_CFLAGS = -fobjc-arc -Wall -Wextra
 KeyboardSkin_FRAMEWORKS = UIKit Foundation QuartzCore
 KeyboardSkin_LIBRARIES = substrate roothide
 
+SUBPROJECTS += Prefs
+
 include $(THEOS)/makefiles/common.mk
 include $(THEOS_MAKE_PATH)/tweak.mk
+include $(THEOS_MAKE_PATH)/aggregate.mk
 
 after-package::
 	@echo "KeyboardSkin RootHide package: $(__THEOS_LAST_PACKAGE_FILENAME)"
