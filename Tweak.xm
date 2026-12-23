@@ -6,12 +6,18 @@
 static NSString * const KSDefaults = @"com.minis.keyboardskin";
 static NSInteger const KSOverlayTag = 0x4B534B53;
 
+static NSUserDefaults *KSPreferences(void) {
+    NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:KSDefaults];
+    [prefs registerDefaults:@{@"enabled": @YES}];
+    return prefs;
+}
+
 static BOOL KSIsEnabled(void) {
-    return [[NSUserDefaults standardUserDefaults] boolForKey:@"enabled"];
+    return [KSPreferences() boolForKey:@"enabled"];
 }
 
 static UIColor *KSColor(NSString *key, UIColor *fallback) {
-    NSString *value = [[NSUserDefaults standardUserDefaults] stringForKey:key];
+    NSString *value = [KSPreferences() stringForKey:key];
     if (![value isKindOfClass:NSString.class] || value.length == 0) return fallback;
     unsigned int rgb = 0;
     NSScanner *scanner = [NSScanner scannerWithString:value];
