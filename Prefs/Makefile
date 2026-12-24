@@ -9,5 +9,4 @@ KeyboardSkinPrefs_PRIVATE_FRAMEWORKS = Preferences
 KeyboardSkinPrefs_INSTALL_PATH = /Library/PreferenceBundles
 KeyboardSkinPrefs_RESOURCE_DIRS = Resources
 KeyboardSkinPrefs_CFLAGS = -fobjc-arc
-KeyboardSkinPrefs_EXTRA_FRAMEWORKS = CepheiPrefs
 include $(THEOS_MAKE_PATH)/bundle.mk

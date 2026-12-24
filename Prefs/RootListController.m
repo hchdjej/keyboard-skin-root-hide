@@ -1,11 +1,30 @@
 #import <Preferences/PSListController.h>
 #import <Preferences/PSSpecifier.h>
 #import <Preferences/PSTableCell.h>
+#import <CoreFoundation/CoreFoundation.h>
 
 @interface KeyboardSkinRootListController : PSListController
 @end
 
 @implementation KeyboardSkinRootListController
+- (id)readPreferenceValue:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    NSString *domain = [specifier propertyForKey:@"defaults"] ?: @"com.minis.keyboardskin";
+    CFPropertyListRef value = CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)domain);
+    if (value) return CFBridgingRelease(value);
+    id fallback = [specifier propertyForKey:@"default"];
+    if (fallback) return fallback;
+    return [key isEqualToString:@"theme"] ? @"mint" : @NO;
+}
+
+- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    NSString *domain = [specifier propertyForKey:@"defaults"] ?: @"com.minis.keyboardskin";
+    if (!key || !value) return;
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, (__bridge CFStringRef)domain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)domain);
+}
+
 - (NSArray *)specifiers {
     if (!_specifiers) {
         NSMutableArray *items = [NSMutableArray array];
@@ -24,12 +43,21 @@
             detail:nil cell:PSLinkListCell edit:nil];
         [theme setProperty:@"theme" forKey:@"key"];
         [theme setProperty:@"com.minis.keyboardskin" forKey:@"defaults"];
-        [theme setProperty:@0 forKey:@"default"];
+        [theme setProperty:@"mint" forKey:@"default"];
         [theme setProperty:@[@"mint", @"neon", @"sakura", @"amethyst"] forKey:@"values"];
         [theme setProperty:@[@"薄荷奶油", @"深海霓虹", @"樱花粉雾", @"午夜紫晶"] forKey:@"titles"];
         [items addObject:theme];
 
-        [items addObject:[PSSpecifier groupSpecifierWithName:@"键盘宿主兼容性仍在验证中；如出现系统崩溃，请立即停用本插件。"]];
+        for (NSArray *row in @[
+            @[@"薄荷奶油", @"mint"], @[@"深海霓虹", @"neon"],
+            @[@"樱花粉雾", @"sakura"], @[@"午夜紫晶", @"amethyst"]
+        ]) {
+            PSSpecifier *preview = [PSSpecifier preferenceSpecifierNamed:row[0]
+                target:self set:NULL get:NULL detail:nil cell:PSStaticTextCell edit:nil];
+            [preview setProperty:@"每个按键使用主题对应的键帽配色" forKey:@"footerText"];
+            [items addObject:preview];
+        }
+        [items addObject:[PSSpecifier groupSpecifierWithName:@"注意：系统键盘覆盖范围仍需实机验证。发生系统崩溃时请禁用插件。"]];
         _specifiers = [items copy];
     }
     return _specifiers;
