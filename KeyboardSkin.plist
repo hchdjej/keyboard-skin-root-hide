@@ -8,10 +8,7 @@
         <string>Any</string>
         <key>Bundles</key>
         <array>
-            <string>com.apple.UIKit</string>
-            <string>com.apple.UIKitCore</string>
             <string>com.apple.TextInputUI</string>
-            <string>com.apple.springboard</string>
         </array>
     </dict>
 </dict>
