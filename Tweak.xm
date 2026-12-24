@@ -163,8 +163,9 @@ static void KSRestyleTree(UIView *root) {
 %end
 
 %ctor {
-    // The stock iOS keyboard is rendered inside the foreground app process,
-    // not reliably inside TextInputUI. Load the tiny UIView hook in clients;
-    // actual work is limited to UIKBKeyView / keyboard-container classes.
+    // Hard process guard: the injection plist is not sufficient on this device;
+    // never install UIView hooks in Spotlight, screenshot services, or arbitrary apps.
+    const char *process = getprogname();
+    if (!process || strcmp(process, "TextInputUI") != 0) return;
     %init(KeyboardSkinHooks);
 }

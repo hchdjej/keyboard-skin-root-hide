@@ -1,6 +1,6 @@
 Package: com.minis.keyboardskin
 Name: Keyboard Skin (RootHide)
-Version: 0.1.0-8
+Version: 0.1.0-9
 Architecture: iphoneos-arm64e
 Description: Experimental visual skin for the built-in iOS keyboard.
 Maintainer: Minis
