@@ -40,7 +40,7 @@
 
         PSSpecifier *theme = [PSSpecifier preferenceSpecifierNamed:@"选择皮肤"
             target:self set:@selector(setPreferenceValue:specifier:) get:@selector(readPreferenceValue:)
-            detail:nil cell:PSLinkListCell edit:nil];
+            detail:@"PSListItemsController" cell:PSLinkListCell edit:nil];
         [theme setProperty:@"theme" forKey:@"key"];
         [theme setProperty:@"com.minis.keyboardskin" forKey:@"defaults"];
         [theme setProperty:@"mint" forKey:@"default"];
