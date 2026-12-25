@@ -46,13 +46,15 @@
         [theme setProperty:@"theme" forKey:@"key"];
         [theme setProperty:@"com.minis.keyboardskin" forKey:@"defaults"];
         [theme setProperty:@"mint" forKey:@"default"];
-        [theme setProperty:@[@"mint", @"neon", @"sakura", @"amethyst"] forKey:@"values"];
-        [theme setProperty:@[@"薄荷奶油", @"深海霓虹", @"樱花粉雾", @"午夜紫晶"] forKey:@"titles"];
+        [theme setProperty:@[@"mint", @"neon", @"sakura", @"amethyst", @"caramel", @"glacier", @"forest", @"sunset", @"mono", @"stargold"] forKey:@"values"];
+        [theme setProperty:@[@"薄荷奶油", @"深海霓虹", @"樱花粉雾", @"午夜紫晶", @"奶茶焦糖", @"冰川蓝", @"森林苔原", @"落日橘光", @"黑白极简", @"星夜鎏金"] forKey:@"titles"];
         [items addObject:theme];
 
         for (NSArray *row in @[
             @[@"薄荷奶油", @"mint"], @[@"深海霓虹", @"neon"],
-            @[@"樱花粉雾", @"sakura"], @[@"午夜紫晶", @"amethyst"]
+            @[@"樱花粉雾", @"sakura"], @[@"午夜紫晶", @"amethyst"],
+            @[@"奶茶焦糖", @"caramel"], @[@"冰川蓝", @"glacier"], @[@"森林苔原", @"forest"],
+            @[@"落日橘光", @"sunset"], @[@"黑白极简", @"mono"], @[@"星夜鎏金", @"stargold"]
         ]) {
             PSSpecifier *preview = [PSSpecifier preferenceSpecifierNamed:row[0]
                 target:self set:NULL get:NULL detail:nil cell:PSStaticTextCell edit:nil];
