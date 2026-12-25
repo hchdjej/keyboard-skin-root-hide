@@ -78,12 +78,20 @@ static UIImage *KSThemeImageForKey(UIView *view) {
     NSString *root = KSResourceDirectory();
     if (!root) return nil;
     NSString *theme = KSThemeName();
-    NSString *file = [theme stringByAppendingString:@"-key.png"];
     NSString *name = view.accessibilityLabel.lowercaseString ?: @"";
-    if ([name containsString:@"return"] || [name containsString:@"send"] || [name containsString:@"换行"] || [name containsString:@"确定"]) {
-        file = [theme stringByAppendingString:@"-action.png"];
-    }
-    return [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:file]];
+    NSString *category = @"key";
+    if ([name containsString:@"space"] || [name containsString:@"空格"]) category = @"space";
+    else if ([name containsString:@"delete"] || [name containsString:@"backspace"] || [name containsString:@"删除"]) category = @"delete";
+    else if ([name containsString:@"shift"] || [name containsString:@"大写"]) category = @"shift";
+    else if ([name containsString:@"return"] || [name containsString:@"send"] || [name containsString:@"换行"] || [name containsString:@"确定"]) category = @"action";
+    else if ([name containsString:@"123"] || [name containsString:@".?123"] || [name containsString:@"numeric"]) category = @"number";
+    else if (name.length == 1 && [name rangeOfCharacterFromSet:[NSCharacterSet decimalDigitCharacterSet]].location != NSNotFound) category = @"number";
+    else if ([name containsString:@"#+="] || [name containsString:@"symbol"] || [name containsString:@"符号"]) category = @"symbol";
+    NSString *file = [NSString stringWithFormat:@"%@-%@.png", theme, category];
+    NSString *path = [root stringByAppendingPathComponent:file];
+    UIImage *image = [UIImage imageWithContentsOfFile:path];
+    if (!image && ![category isEqualToString:@"key"]) image = [UIImage imageWithContentsOfFile:[root stringByAppendingPathComponent:[theme stringByAppendingString:@"-key.png"]]];
+    return image;
 }
 
 static void KSStyleKey(UIView *view, BOOL animated) {
